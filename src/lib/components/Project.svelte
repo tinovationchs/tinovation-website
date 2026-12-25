@@ -1,5 +1,7 @@
 <script lang="ts">
   import { hypercolorGradients } from "$lib/colors";
+  import ActionHint from "$lib/components/joyco/ActionHint.svelte";
+  import { copyWithHint } from "$lib/joyco/clipboard";
   import type { Project } from "$lib/types";
   import moment from "moment";
   import { onMount } from "svelte";
@@ -26,7 +28,7 @@
 </script>
 
 <div
-  class="flex h-fit w-auto max-w-[32rem] flex-col rounded-lg border-2 border-retro-black bg-retro-white shadow-xl"
+  class="flex h-fit w-auto max-w-[32rem] flex-col rounded-lg border-2 border-retro-black bg-retro-white shadow-xl transition-transform duration-150 hover:-translate-y-1"
   style={`background-image: ${
     hypercolorGradients[(numProjects - index) % hypercolorGradients.length]
   };`}>
@@ -71,6 +73,17 @@
       </h2>
 
       <span class="ml-auto" />
+
+      <ActionHint let:emit>
+        <button
+          type="button"
+          title="Copy project link"
+          aria-label={`Copy link for ${projectInfo.name}`}
+          on:click={() => copyWithHint(projectInfo.main_link, emit)}
+          class="border-retro-black/30 rounded border bg-white/50 px-1.5 py-0.5 font-mono text-[11px] text-retro-black transition-colors hover:border-retro-black hover:bg-white">
+          share
+        </button>
+      </ActionHint>
 
       {#if projectInfo.other_links}
         {#each projectInfo.other_links as link}

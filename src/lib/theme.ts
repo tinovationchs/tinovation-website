@@ -1,4 +1,5 @@
 import { writable } from "svelte/store";
+import type { CraftSceneMode } from "$lib/joyco/craftCanvas";
 
 export interface Theme {
   name: string;
@@ -12,6 +13,7 @@ export interface Theme {
   cursor: string;
   badge: string;
   availableRange: string;
+  terminalOnly?: boolean;
 }
 
 export const defaultTheme: Theme = {
@@ -84,8 +86,133 @@ export const summerTheme: Theme = {
   availableRange: "June 1 - Aug 31",
 };
 
+export const cuttingmatTheme: Theme = {
+  name: "cuttingmat",
+  displayName: "Cutting Mat",
+  colors: {
+    black: "#063828",
+    gray: "#0d5740",
+    lightgray: "#a7f3d0",
+    white: "#ecfdf5",
+  },
+  cursor: "🪛",
+  badge: "",
+  availableRange: "Always available",
+};
+
+export const halftoneTheme: Theme = {
+  name: "halftone",
+  displayName: "Halftone",
+  colors: {
+    black: "#1c1b1a",
+    gray: "#3a3836",
+    lightgray: "#d8d2c7",
+    white: "#f5f1e8",
+  },
+  cursor: "🟡",
+  badge: "",
+  availableRange: "Unlock via Terminal ('hack')",
+  terminalOnly: true,
+};
+
+export const pegsTheme: Theme = {
+  name: "pegs",
+  displayName: "Pegboard",
+  colors: {
+    black: "#1f242d",
+    gray: "#394252",
+    lightgray: "#cbd5e1",
+    white: "#f3f4f6",
+  },
+  cursor: "⭕",
+  badge: "",
+  availableRange: "Unlock via Terminal ('hack')",
+  terminalOnly: true,
+};
+
+export const blueprintTheme: Theme = {
+  name: "blueprint",
+  displayName: "Blueprint",
+  colors: {
+    black: "#0c1e3a",
+    gray: "#173766",
+    lightgray: "#bae6fd",
+    white: "#f0f9ff",
+  },
+  cursor: "📐",
+  badge: "",
+  availableRange: "Unlock via Terminal ('hack')",
+  terminalOnly: true,
+};
+
+export const circuitsTheme: Theme = {
+  name: "circuits",
+  displayName: "Mini Circuits",
+  colors: {
+    black: "#121e1c",
+    gray: "#213834",
+    lightgray: "#b8dfd3",
+    white: "#edf7f3",
+  },
+  cursor: "⚡",
+  badge: "",
+  availableRange: "Unlock via Terminal ('hack')",
+  terminalOnly: true,
+};
+
+export const pixelsTheme: Theme = {
+  name: "pixels",
+  displayName: "Pixel Trail",
+  colors: {
+    black: "#191825",
+    gray: "#323047",
+    lightgray: "#d8d5e5",
+    white: "#f4f2f8",
+  },
+  cursor: "👾",
+  badge: "",
+  availableRange: "Unlock via Terminal ('hack')",
+  terminalOnly: true,
+};
+
+export const metroTheme: Theme = {
+  name: "metro",
+  displayName: "Metro Lines",
+  colors: {
+    black: "#111827",
+    gray: "#1e293b",
+    lightgray: "#cbd5e1",
+    white: "#f8fafc",
+  },
+  cursor: "🚇",
+  badge: "",
+  availableRange: "Unlock via Terminal ('hack')",
+  terminalOnly: true,
+};
+
+export const CRAFT_THEME_MODES: CraftSceneMode[] = [
+  "cuttingmat",
+  "halftone",
+  "pegs",
+  "blueprint",
+  "circuits",
+  "metro",
+  "pixels",
+];
+
+export function getThemeCraftMode(themeName: string): CraftSceneMode | null {
+  return (CRAFT_THEME_MODES as string[]).includes(themeName) ? (themeName as CraftSceneMode) : null;
+}
+
 export const allThemes: Record<string, Theme> = {
   default: defaultTheme,
+  cuttingmat: cuttingmatTheme,
+  halftone: halftoneTheme,
+  pegs: pegsTheme,
+  blueprint: blueprintTheme,
+  circuits: circuitsTheme,
+  metro: metroTheme,
+  pixels: pixelsTheme,
   summer: summerTheme,
   halloween: halloweenTheme,
   christmas: christmasTheme,
@@ -94,7 +221,8 @@ export const allThemes: Record<string, Theme> = {
 
 // Check if a theme is active for the current calendar date
 export function isThemeActiveForDate(themeName: string, date: Date): boolean {
-  if (themeName === "default") return true;
+  if (themeName === "default" || themeName === "cuttingmat") return true;
+  if (allThemes[themeName]?.terminalOnly) return false;
 
   const month = date.getMonth(); // 0 = Jan, 11 = Dec
   const day = date.getDate();

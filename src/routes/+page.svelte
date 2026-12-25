@@ -3,9 +3,101 @@
   import HomePageLogo from "$lib/components/HomePageLogo.svelte";
   import SocialsBar from "$lib/components/SocialsBar.svelte";
   import Terminal from "$lib/components/Terminal.svelte";
-  import { activeTheme } from "$lib/theme";
+  import ActionHint from "$lib/components/joyco/ActionHint.svelte";
+  import BrickBreaker from "$lib/components/joyco/BrickBreaker.svelte";
+  import FeaturedWorkPreview from "$lib/components/joyco/FeaturedWorkPreview.svelte";
+  import Magnetic from "$lib/components/joyco/Magnetic.svelte";
+  import Marquee from "$lib/components/joyco/Marquee.svelte";
+  import ScrambleButton from "$lib/components/joyco/ScrambleButton.svelte";
+  import SnakeGame from "$lib/components/joyco/SnakeGame.svelte";
+  import SpaceInvaders from "$lib/components/joyco/SpaceInvaders.svelte";
+  import OfficerCarousel from "$lib/components/OfficerCarousel.svelte";
+  import { copyWithHint } from "$lib/joyco/clipboard";
+  import { scrambleOnHover } from "$lib/joyco/scramble";
+  import { pendingArcadeGame, type ArcadeGameId } from "$lib/joyco/siteState";
+  import { activeTheme, getThemeCraftMode } from "$lib/theme";
   import info from "$lib/info";
   import showcaseProjects from "$lib/showcase";
+
+  let arcadeOpen = false;
+  let activeGame: ArcadeGameId = "bricks";
+  let funGamesSection: HTMLDivElement | undefined;
+
+  type PillarKey = "build" | "learn" | "showcase";
+  let activePillar: PillarKey = "build";
+
+  const pillars: {
+    key: PillarKey;
+    title: string;
+    summary: string;
+    detail: string;
+    ctaLabel: string;
+    ctaHref: string;
+    cardClass: string;
+    activeClass: string;
+    titleClass: string;
+  }[] = [
+    {
+      key: "build",
+      title: "Build",
+      summary: "Join short project sprints and ship something real with friends.",
+      detail:
+        "Every ~2 weeks we kick off a focused sprint. Team up or go solo, pick any stack, and demo what you built.",
+      ctaLabel: "How sprints work →",
+      ctaHref: "/join",
+      cardClass: "bg-yellow-100 hover:bg-yellow-200/70",
+      activeClass: "ring-2 ring-retro-black shadow-[3px_3px_0px_0px_#232222]",
+      titleClass: "text-amber-700",
+    },
+    {
+      key: "learn",
+      title: "Learn",
+      summary: "Use guides, workshops, and officer help even if you are new to coding.",
+      detail:
+        "Browse beginner-to-advanced guides on Web Dev, Python, Git, and APIs, or grab live debugging help during meetings.",
+      ctaLabel: "Explore guides →",
+      ctaHref: "/resources",
+      cardClass: "bg-blue-100 hover:bg-blue-200/70",
+      activeClass: "ring-2 ring-retro-black shadow-[3px_3px_0px_0px_#232222]",
+      titleClass: "text-blue-700",
+    },
+    {
+      key: "showcase",
+      title: "Showcase",
+      summary: "Submit projects for points, prizes, and the club project gallery.",
+      detail:
+        "Published projects earn leaderboard points toward end-of-semester prizes and a permanent spot in our member showcase.",
+      ctaLabel: "View leaderboard →",
+      ctaHref: "/leaderboard",
+      cardClass: "bg-green-100 hover:bg-green-200/70",
+      activeClass: "ring-2 ring-retro-black shadow-[3px_3px_0px_0px_#232222]",
+      titleClass: "text-green-700",
+    },
+  ];
+
+  $: selectedPillar = pillars.find((p) => p.key === activePillar) ?? pillars[0];
+
+  function openArcade(game: ArcadeGameId, scroll = false) {
+    activeGame = game;
+    arcadeOpen = true;
+    if (scroll && funGamesSection) {
+      funGamesSection.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }
+
+  $: if ($pendingArcadeGame && typeof window !== "undefined") {
+    const requested = $pendingArcadeGame;
+    pendingArcadeGame.set(null);
+    openArcade(requested, true);
+  }
+
+  const partnerLogos = [
+    { src: "/website/twitch_full.svg", alt: "Twitch" },
+    { src: "/website/figma_full.svg", alt: "Figma" },
+    { src: "/website/mongodb_full.svg", alt: "MongoDB" },
+    { src: "/website/koss.svg", alt: "Koss" },
+    { src: "/website/soldered.png", alt: "Soldered Electronics" },
+  ];
 </script>
 
 <svelte:head>
@@ -15,16 +107,28 @@
 </svelte:head>
 
 <!-- CONTENT STREAM -->
-<div class="flex w-full flex-col bg-retro-gray text-lg text-retro-white md:items-center">
+<div
+  class="flex w-full flex-col text-lg text-retro-white md:items-center {getThemeCraftMode(
+    $activeTheme.name
+  )
+    ? 'bg-transparent'
+    : 'bg-retro-gray'}">
   <!-- BANNER/HEADER THINGY -->
-  <div class="flex min-h-[43rem] w-full flex-row justify-center rounded-b-3xl bg-retro-black pb-8">
-    <div class="flex flex-col items-center pt-48">
+  <div
+    class="relative flex min-h-[45rem] w-full flex-col items-center justify-between overflow-hidden rounded-b-3xl pb-6 {getThemeCraftMode(
+      $activeTheme.name
+    )
+      ? 'bg-transparent'
+      : 'bg-retro-black'}">
+    <div class="relative z-10 flex flex-col items-center pt-48 md:pt-56">
       <HomePageLogo />
 
       <h1 class="mt-4 font-header text-6xl font-semibold text-retro-white md:text-7xl">
         Tinovation
       </h1>
-      <h3 class="font-header text-lg text-retro-white md:text-2xl">programming club at CHS</h3>
+      <h3 use:scrambleOnHover class="font-header text-lg text-retro-white md:text-2xl">
+        programming club at CHS
+      </h3>
 
       {#if $activeTheme.badge}
         <span
@@ -62,26 +166,37 @@
           </p>
         </div>
 
-        <a
-          href="/join"
-          class="w-fit rounded-lg border-2 border-retro-black bg-rose-400 px-4 py-2 font-header text-lg text-retro-black shadow-[3px_3px_0px_0px_#232222] transition-all hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[4px_4px_0px_0px_#232222] active:translate-x-[1px] active:translate-y-[1px] active:shadow-[1px_1px_0px_0px_#232222]">
-          start here
-        </a>
+        <Magnetic strength={0.22}>
+          <ScrambleButton
+            href="/join"
+            text="start here"
+            class="inline-block w-fit rounded-lg border-2 border-retro-black bg-rose-400 px-4 py-2 font-header text-lg text-retro-black shadow-[3px_3px_0px_0px_#232222] transition-all hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[4px_4px_0px_0px_#232222] active:translate-x-[1px] active:translate-y-[1px] active:shadow-[1px_1px_0px_0px_#232222]" />
+        </Magnetic>
       </div>
 
       <div class="mt-4 grid grid-cols-1 gap-3 text-base sm:grid-cols-3">
-        <div class="rounded-lg bg-yellow-100 p-3">
-          <h3 class="font-header text-xl text-amber-700">Build</h3>
-          <p>Join short project sprints and ship something real with friends.</p>
-        </div>
-        <div class="rounded-lg bg-blue-100 p-3">
-          <h3 class="font-header text-xl text-blue-700">Learn</h3>
-          <p>Use guides, workshops, and officer help even if you are new to coding.</p>
-        </div>
-        <div class="rounded-lg bg-green-100 p-3">
-          <h3 class="font-header text-xl text-green-700">Showcase</h3>
-          <p>Submit projects for points, prizes, and the club project gallery.</p>
-        </div>
+        {#each pillars as pillar}
+          {@const isSelected = pillar.key === activePillar}
+          <button
+            type="button"
+            aria-pressed={isSelected}
+            on:click={() => (activePillar = pillar.key)}
+            class="rounded-lg p-3 text-left transition-all {pillar.cardClass} {isSelected
+              ? pillar.activeClass
+              : 'opacity-85 hover:opacity-100'}">
+            <h3 class="font-header text-xl {pillar.titleClass}">{pillar.title}</h3>
+            <p>{pillar.summary}</p>
+          </button>
+        {/each}
+      </div>
+
+      <div
+        class="bg-retro-lightgray/40 mt-3 flex flex-col justify-between gap-2 rounded-lg border-2 border-retro-black px-3 py-2.5 text-sm sm:flex-row sm:items-center">
+        <p class="font-normal text-retro-black">{selectedPillar.detail}</p>
+        <ScrambleButton
+          href={selectedPillar.ctaHref}
+          text={selectedPillar.ctaLabel}
+          class="shrink-0 font-header text-base font-bold text-retro-black underline underline-offset-2 hover:text-amber-700" />
       </div>
     </div>
 
@@ -108,30 +223,16 @@
     <!-- ================== -->
     <a
       href="/partners"
-      class="mt-4 flex flex-col items-center justify-center rounded-lg border-2 border-retro-black bg-retro-white py-4 shadow-[4px_4px_0px_0px_#232222] transition-transform hover:-translate-y-1 hover:shadow-[6px_6px_0px_0px_#232222]">
+      class="mt-4 flex flex-col items-center justify-center overflow-hidden rounded-lg border-2 border-retro-black bg-retro-white py-4 shadow-[4px_4px_0px_0px_#232222] transition-transform hover:-translate-y-1 hover:shadow-[6px_6px_0px_0px_#232222]">
       <h3 class="mb-3 font-header text-xl text-retro-black">Supported By</h3>
-      <div class="flex flex-row flex-wrap items-center justify-center gap-6 opacity-80 md:gap-12">
-        <img
-          src="/website/twitch_full.svg"
-          alt="Twitch"
-          class="h-8 w-28 object-contain transition-transform hover:scale-110" />
-        <img
-          src="/website/figma_full.svg"
-          alt="Figma"
-          class="h-8 w-28 object-contain transition-transform hover:scale-110" />
-        <img
-          src="/website/mongodb_full.svg"
-          alt="MongoDB"
-          class="h-8 w-28 object-contain transition-transform hover:scale-110" />
-        <img
-          src="/website/koss.svg"
-          alt="Koss"
-          class="h-8 w-28 object-contain transition-transform hover:scale-110" />
-        <img
-          src="/website/soldered.png"
-          alt="Soldered Electronics"
-          class="h-8 w-28 object-contain transition-transform hover:scale-110" />
-      </div>
+      <Marquee speedSeconds={22} class="opacity-85">
+        {#each partnerLogos as logo}
+          <img
+            src={logo.src}
+            alt={logo.alt}
+            class="h-8 w-28 object-contain transition-transform hover:scale-110" />
+        {/each}
+      </Marquee>
     </a>
 
     <!-- =============== -->
@@ -141,14 +242,14 @@
       class="mt-2 flex w-full flex-row flex-wrap gap-4 px-2 text-center text-retro-black lg:flex-nowrap">
       <a
         href="/join"
-        class="flex w-full flex-col gap-1 rounded-lg border-2 border-retro-black bg-gradient-to-br from-rose-200 via-pink-300 to-orange-200 p-2 shadow-lg transition ease-in hover:scale-[102%] hover:shadow-2xl">
-        <h2 class="text-xl font-bold">Start Here</h2>
+        class="flex w-full flex-col gap-1 rounded-lg border-2 border-retro-black bg-gradient-to-br from-rose-200 via-pink-300 to-orange-200 p-2 shadow-lg transition ease-in hover:-translate-y-0.5 hover:scale-[102%] hover:shadow-2xl">
+        <h2 use:scrambleOnHover class="text-xl font-bold">Start Here</h2>
         <p>New to Tinovation? Learn how meetings, sprints, points, and project help work.</p>
       </a>
       <a
         href="/resources"
-        class="flex w-full flex-col gap-1 rounded-lg border-2 border-retro-black bg-gradient-to-br from-purple-400 via-purple-600 to-purple-800 p-2 text-retro-white shadow-lg transition ease-in hover:scale-[102%] hover:shadow-2xl">
-        <h2 class="text-xl font-bold">Coding Resources</h2>
+        class="flex w-full flex-col gap-1 rounded-lg border-2 border-retro-black bg-gradient-to-br from-purple-400 via-purple-600 to-purple-800 p-2 text-retro-white shadow-lg transition ease-in hover:-translate-y-0.5 hover:scale-[102%] hover:shadow-2xl">
+        <h2 use:scrambleOnHover class="text-xl font-bold">Coding Resources</h2>
         <p>
           A collection of guides and external links designed to help members figure things out on
           their own.
@@ -156,14 +257,16 @@
       </a>
       <a
         href="/showcase"
-        class="flex w-full flex-col gap-1 rounded-lg border-2 border-retro-black bg-gradient-to-tl from-indigo-200 via-red-200 to-yellow-100 p-2 shadow-lg transition ease-in hover:scale-[102%] hover:shadow-2xl">
-        <h2 class="text-xl font-bold">Project Showcase</h2>
+        class="flex w-full flex-col gap-1 rounded-lg border-2 border-retro-black bg-gradient-to-tl from-indigo-200 via-red-200 to-yellow-100 p-2 shadow-lg transition ease-in hover:-translate-y-0.5 hover:scale-[102%] hover:shadow-2xl">
+        <h2 use:scrambleOnHover class="text-xl font-bold">Project Showcase</h2>
         <p>
           Several cool projects made by Tinovation members, both past and present. Use for
           inspiration!
         </p>
       </a>
     </div>
+
+    <FeaturedWorkPreview />
 
     <!-- =================== -->
     <!-- MEETING TIMES BLOCK -->
@@ -206,13 +309,12 @@
         to learn and improve by creating their own projects in a short timeframe. They will be able
         to earn points that count towards winning prizes at the end of the semester!
 
-        <a
+        <ScrambleButton
           href="/leaderboard"
-          class="text-semibold group mt-2 flex w-fit flex-row items-center justify-center gap-1 self-center rounded-lg text-center text-lg
-      font-bold text-rose-400 transition duration-100 ease-in hover:translate-x-1">
-          <span class="align-baseline">check leaderboard</span>
-
+          text="check leaderboard"
+          class="text-semibold group mt-2 flex w-fit flex-row items-center justify-center gap-1 self-center rounded-lg text-center text-lg font-bold text-rose-400 transition duration-100 ease-in hover:translate-x-1">
           <svg
+            slot="trailing"
             xmlns="http://www.w3.org/2000/svg"
             fill="none"
             viewBox="0 0 24 24"
@@ -224,7 +326,7 @@
               stroke-linejoin="round"
               d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
           </svg>
-        </a>
+        </ScrambleButton>
       </p>
     </div>
 
@@ -232,6 +334,7 @@
     <!-- FUN? BLOCK -->
     <!-- ========== -->
     <div
+      bind:this={funGamesSection}
       class="my-4 rounded-lg bg-slate-100 p-4 font-semibold text-retro-black shadow-md shadow-slate-100">
       <div class="flex flex-row items-center gap-4">
         <h2 class="font-header text-4xl text-indigo-500">Fun & Games?</h2>
@@ -252,6 +355,56 @@
         casual environment for anyone to work on their projects or just to hang out. We will also
         have fun interim activities to keep members engaged and even to win some points! :D
       </p>
+
+      <div class="mt-4 flex flex-wrap items-center gap-2">
+        <Magnetic strength={0.18}>
+          <ScrambleButton
+            text="Play Brick Breaker"
+            on:click={() => openArcade("bricks")}
+            class="rounded-lg border-2 border-retro-black px-3 py-1.5 font-header text-base shadow-[2px_2px_0px_0px_#232222] transition-all {arcadeOpen &&
+            activeGame === 'bricks'
+              ? 'bg-indigo-500 text-retro-white'
+              : 'bg-indigo-200 text-retro-black hover:bg-indigo-300'}" />
+        </Magnetic>
+        <Magnetic strength={0.18}>
+          <ScrambleButton
+            text="Play Snake"
+            on:click={() => openArcade("snake")}
+            class="rounded-lg border-2 border-retro-black px-3 py-1.5 font-header text-base shadow-[2px_2px_0px_0px_#232222] transition-all {arcadeOpen &&
+            activeGame === 'snake'
+              ? 'bg-emerald-500 text-retro-white'
+              : 'bg-emerald-200 text-retro-black hover:bg-emerald-300'}" />
+        </Magnetic>
+        <Magnetic strength={0.18}>
+          <ScrambleButton
+            text="Play Space Invaders"
+            on:click={() => openArcade("invaders")}
+            class="rounded-lg border-2 border-retro-black px-3 py-1.5 font-header text-base shadow-[2px_2px_0px_0px_#232222] transition-all {arcadeOpen &&
+            activeGame === 'invaders'
+              ? 'bg-rose-500 text-retro-white'
+              : 'bg-rose-200 text-retro-black hover:bg-rose-300'}" />
+        </Magnetic>
+        {#if arcadeOpen}
+          <button
+            type="button"
+            on:click={() => (arcadeOpen = false)}
+            class="ml-auto rounded-lg border-2 border-retro-black bg-retro-white px-3 py-1.5 font-header text-sm text-retro-black hover:bg-rose-100">
+            Hide Arcade
+          </button>
+        {/if}
+      </div>
+
+      {#if arcadeOpen}
+        <div class="mt-4 rounded-xl border-2 border-retro-black bg-retro-white p-4">
+          {#if activeGame === "bricks"}
+            <BrickBreaker />
+          {:else if activeGame === "snake"}
+            <SnakeGame />
+          {:else}
+            <SpaceInvaders />
+          {/if}
+        </div>
+      {/if}
     </div>
 
     <!-- ================== -->
@@ -271,14 +424,13 @@
         Bay Area compete to build winning products with tech.
       </p>
 
-      <a
+      <ScrambleButton
         href={info.pioneerhacks_link}
         target="_blank"
-        class="text-semibold group mt-2 flex w-fit flex-row items-center justify-center gap-1 self-center rounded-lg text-center text-lg
-              font-bold text-[#cd8c4a] transition duration-100 ease-in hover:translate-x-1">
-        <span class="align-baseline">more info</span>
-
+        text="more info"
+        class="text-semibold group mt-2 flex w-fit flex-row items-center justify-center gap-1 self-center rounded-lg text-center text-lg font-bold text-[#cd8c4a] transition duration-100 ease-in hover:translate-x-1">
         <svg
+          slot="trailing"
           xmlns="http://www.w3.org/2000/svg"
           fill="none"
           viewBox="0 0 24 24"
@@ -290,42 +442,20 @@
             stroke-linejoin="round"
             d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
         </svg>
-      </a>
+      </ScrambleButton>
     </div>
 
     <!-- ================== -->
     <!-- OFFICER TEAM BLOCK -->
     <!-- ================== -->
-    <div class="mt-4 flex flex-col gap-3">
-      <h2 class="font-header text-4xl">The Officer Team</h2>
-      <p>
-        <b class="text-pink-300">Club Advisor:</b>
-        {info.club_advisor}
-      </p>
-      <p>
-        <b class="text-purple-300">Co-Presidents:</b>
-        {`${info.co_presidents.join(", ")}`}
-      </p>
-      <p>
-        <b class="text-blue-300">Vice President:</b>
-        {info.vice_president}
-      </p>
-      <p>
-        <b class="text-green-300">Secretary/Treasurer:</b>
-        {info.secretary_treasurer}
-      </p>
-      <p>
-        <b class="text-red-300">Officers:</b>
-        {info.officers.join(", ")}
-      </p>
-    </div>
+    <OfficerCarousel />
 
     <!-- ======================= -->
     <!-- INTERACTIVE TERMINAL CLI -->
     <!-- ======================= -->
     <div class="mt-12 w-full">
       <h2 class="font-header text-4xl">Interactive CLI</h2>
-      <Terminal />
+      <Terminal on:play={(e) => openArcade(e.detail, true)} />
     </div>
   </div>
 
@@ -347,13 +477,27 @@
           </div>
           <div>
             <span class="select-none">{"Email: "}</span>
-            <h3 class="inline underline underline-offset-4 hover:text-blue-400">{info.email}</h3>
+            <ActionHint let:emit>
+              <button
+                type="button"
+                title="Click to copy email"
+                on:click={() => copyWithHint(info.email, emit)}
+                class="inline cursor-pointer underline underline-offset-4 transition-colors hover:text-blue-400">
+                {info.email}
+              </button>
+            </ActionHint>
           </div>
           <div>
             <span class="select-none">{"Club Advisor Email: "}</span>
-            <h3 class="inline underline underline-offset-4 hover:text-blue-400">
-              {info.club_advisor_email}
-            </h3>
+            <ActionHint let:emit>
+              <button
+                type="button"
+                title="Click to copy advisor email"
+                on:click={() => copyWithHint(info.club_advisor_email, emit)}
+                class="inline cursor-pointer underline underline-offset-4 transition-colors hover:text-blue-400">
+                {info.club_advisor_email}
+              </button>
+            </ActionHint>
           </div>
           <div>
             <span class="select-none">GitHub: </span><a

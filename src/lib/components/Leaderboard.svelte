@@ -1,8 +1,11 @@
 <script lang="ts">
   import info from "$lib/info";
+  import ScrambleButton from "$lib/components/joyco/ScrambleButton.svelte";
   import { leaderboardData, leaderboardLastUpdated } from "$lib/leaderboard";
   import LeaderboardMessage from "./LeaderboardMessage.svelte";
   import LeaderboardSwitcher from "./LeaderboardSwitcher.svelte";
+
+  let memberSearch = "";
 </script>
 
 <div
@@ -29,18 +32,47 @@
       Join {info.meeting_day} meetings, submit code sprint projects, play club activities, and add finished
       work to the showcase. Points help track participation through the semester.
     </p>
-    <div class="mt-2 flex flex-wrap gap-2 font-header text-lg">
-      <a href="/join" class="text-rose-700 underline-offset-2 hover:underline">start here</a>
-      <a href="/showcase" class="text-blue-700 underline-offset-2 hover:underline">view showcase</a>
-      <a href="/resources/scoring" class="text-purple-700 underline-offset-2 hover:underline"
-        >scoring guide</a>
+    <div class="mt-2 flex flex-wrap gap-3 font-header text-lg">
+      <ScrambleButton
+        href="/join"
+        text="start here"
+        class="text-rose-700 underline-offset-2 hover:underline" />
+      <ScrambleButton
+        href="/showcase"
+        text="view showcase"
+        class="text-blue-700 underline-offset-2 hover:underline" />
+      <ScrambleButton
+        href="/resources/scoring"
+        text="scoring guide"
+        class="text-purple-700 underline-offset-2 hover:underline" />
     </div>
   </div>
 
   {#await $leaderboardData}
     <LeaderboardMessage>loading data...</LeaderboardMessage>
   {:then data}
+    {@const ranked = data.map((person, idx) => ({ person, rank: idx + 1 }))}
+    {@const filtered = ranked.filter(({ person }) => {
+      const q = memberSearch.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        (person.name ?? "").toLowerCase().includes(q) ||
+        (person.comment ?? "").toLowerCase().includes(q)
+      );
+    })}
     {#if data.length !== 0}
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <input
+          type="search"
+          bind:value={memberSearch}
+          placeholder="Find member or comment..."
+          aria-label="Filter leaderboard"
+          class="w-full rounded-lg border-2 border-retro-black bg-white px-3 py-1 font-sans text-sm text-retro-black placeholder:text-retro-gray focus:outline-none focus:ring-2 focus:ring-purple-500 sm:w-64" />
+        <span class="font-mono text-xs text-retro-gray">
+          {filtered.length}/{data.length} members
+        </span>
+      </div>
+
       <div class="flex flex-row gap-3.5 pb-2 pl-4 pr-2 text-sm">
         <span>{"#"}</span>
         <span>{"name"}</span>
@@ -48,21 +80,31 @@
         <span>{"points"}</span>
       </div>
 
-      <div
-        class="[&>*:nth-child(1)]:bg-[#c49f25] [&>*:nth-child(1)]:text-retro-white [&>*:nth-child(2)]:bg-[#8f8f8f] [&>*:nth-child(2)]:text-retro-white [&>*:nth-child(3)]:bg-yellow-700 [&>*:nth-child(3)]:text-retro-white">
-        {#each data as person, i}
-          <div
-            class="flex flex-row items-baseline gap-4 p-4 first:rounded-t-lg last:rounded-b-lg odd:bg-retro-lightgray even:bg-retro-white">
-            <span class="md:w-[16rem]">
-              <span>{i + 1}</span>
-              <span>{person.name ?? "???"}</span>
-            </span>
-            <span class="invisible h-0 w-0 text-sm md:visible md:h-auto md:w-56"
-              >{person.comment ?? ""}</span>
-            <span class="ml-auto">{person.totalPoints ?? "???"}</span>
-          </div>
-        {/each}
-      </div>
+      {#if filtered.length > 0}
+        <div>
+          {#each filtered as { person, rank }}
+            <div
+              class="flex flex-row items-baseline gap-4 p-4 transition-colors first:rounded-t-lg last:rounded-b-lg {rank ===
+              1
+                ? 'bg-[#c49f25] text-retro-white'
+                : rank === 2
+                ? 'bg-[#8f8f8f] text-retro-white'
+                : rank === 3
+                ? 'bg-yellow-700 text-retro-white'
+                : 'odd:bg-retro-lightgray even:bg-retro-white hover:bg-purple-100/80'}">
+              <span class="md:w-[16rem]">
+                <span>{rank}</span>
+                <span>{person.name ?? "???"}</span>
+              </span>
+              <span class="invisible h-0 w-0 text-sm md:visible md:h-auto md:w-56"
+                >{person.comment ?? ""}</span>
+              <span class="ml-auto">{person.totalPoints ?? "???"}</span>
+            </div>
+          {/each}
+        </div>
+      {:else}
+        <LeaderboardMessage>no matching members...</LeaderboardMessage>
+      {/if}
     {:else}
       <LeaderboardMessage>no data yet...</LeaderboardMessage>
     {/if}
