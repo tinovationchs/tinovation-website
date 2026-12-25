@@ -1,211 +1,266 @@
-import Matter from "matter-js";
+import { TINOVATION_PALETTE } from "$lib/joyco/tinovationColors";
 
-let activeBatches = 0;
-let resizeHandler: (() => void) | null = null;
+type ParticleShape = "ribbon" | "circle" | "diamond" | "sprite";
 
-function getOrInitEngine() {
-  if (typeof window === "undefined") return null;
-
-  if ((window as any).confettiEngine) {
-    return (window as any).confettiEngine;
-  }
-
-  let container = document.getElementById("confetti-container");
-  if (!container) {
-    container = document.createElement("div");
-    container.id = "confetti-container";
-    container.style.position = "fixed";
-    container.style.top = "0";
-    container.style.left = "0";
-    container.style.width = "100vw";
-    container.style.height = "100vh";
-    container.style.pointerEvents = "none";
-    container.style.zIndex = "9999";
-    document.body.appendChild(container);
-
-    const engine = Matter.Engine.create();
-    const render = Matter.Render.create({
-      element: container,
-      engine: engine,
-      options: {
-        width: window.innerWidth,
-        height: window.innerHeight,
-        wireframes: false,
-        background: "transparent",
-      },
-    });
-
-    const floor = Matter.Bodies.rectangle(
-      window.innerWidth / 2,
-      window.innerHeight + 25,
-      window.innerWidth * 3, // Wide enough for resize
-      50,
-      { isStatic: true }
-    );
-    const leftWall = Matter.Bodies.rectangle(
-      -25,
-      window.innerHeight / 2,
-      50,
-      window.innerHeight * 3,
-      { isStatic: true }
-    );
-    const rightWall = Matter.Bodies.rectangle(
-      window.innerWidth + 25,
-      window.innerHeight / 2,
-      50,
-      window.innerHeight * 3,
-      { isStatic: true }
-    );
-
-    Matter.Composite.add(engine.world, [floor, leftWall, rightWall]);
-    Matter.Render.run(render);
-
-    const runner = Matter.Runner.create();
-    Matter.Runner.run(runner, engine);
-
-    (window as any).confettiEngine = engine;
-    (window as any).confettiRender = render;
-    (window as any).confettiRunner = runner;
-    (window as any).confettiFloor = floor;
-    (window as any).confettiRightWall = rightWall;
-
-    resizeHandler = () => {
-      render.canvas.width = window.innerWidth;
-      render.canvas.height = window.innerHeight;
-      Matter.Body.setPosition((window as any).confettiFloor, {
-        x: window.innerWidth / 2,
-        y: window.innerHeight + 25,
-      });
-      Matter.Body.setPosition((window as any).confettiRightWall, {
-        x: window.innerWidth + 25,
-        y: window.innerHeight / 2,
-      });
-    };
-    window.addEventListener("resize", resizeHandler);
-  }
-  return (window as any).confettiEngine;
+interface ConfettiParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  color: string;
+  rotation: number;
+  rotationSpeed: number;
+  tiltPhase: number;
+  tiltSpeed: number;
+  flutterAmp: number;
+  gravity: number;
+  drag: number;
+  life: number;
+  maxLife: number;
+  shape: ParticleShape;
+  sprite?: HTMLImageElement;
 }
 
-function tearDownEngine() {
-  if (typeof window === "undefined") return;
-  const engine = (window as any).confettiEngine;
-  const render = (window as any).confettiRender;
-  const runner = (window as any).confettiRunner;
+const CONFETTI_COLORS = TINOVATION_PALETTE;
 
-  if (engine && render && runner) {
-    Matter.Render.stop(render);
-    Matter.Runner.stop(runner);
-    Matter.Engine.clear(engine);
-    if (render.canvas) render.canvas.remove();
+let canvas: HTMLCanvasElement | null = null;
+let ctx: CanvasRenderingContext2D | null = null;
+let particles: ConfettiParticle[] = [];
+let rafId = 0;
+let lastTimestamp = 0;
+let resizeHandler: (() => void) | null = null;
+let cachedTinoSprite: HTMLImageElement | null = null;
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+function resizeCanvas() {
+  if (!canvas || !ctx || typeof window === "undefined") return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  canvas.width = Math.floor(width * dpr);
+  canvas.height = Math.floor(height * dpr);
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function ensureCanvas(): CanvasRenderingContext2D | null {
+  if (typeof window === "undefined" || typeof document === "undefined") return null;
+
+  if (!canvas) {
+    canvas = document.createElement("canvas");
+    canvas.id = "confetti-canvas";
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.style.position = "fixed";
+    canvas.style.inset = "0";
+    canvas.style.pointerEvents = "none";
+    canvas.style.zIndex = "9999";
+    document.body.appendChild(canvas);
+
+    ctx = canvas.getContext("2d");
+    resizeCanvas();
+
+    resizeHandler = () => resizeCanvas();
+    window.addEventListener("resize", resizeHandler);
   }
 
-  const container = document.getElementById("confetti-container");
-  if (container) {
-    container.remove();
-  }
+  return ctx;
+}
 
-  if (resizeHandler) {
+function tearDownCanvas() {
+  if (rafId) {
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+  lastTimestamp = 0;
+
+  if (resizeHandler && typeof window !== "undefined") {
     window.removeEventListener("resize", resizeHandler);
     resizeHandler = null;
   }
 
-  delete (window as any).confettiEngine;
-  delete (window as any).confettiRender;
-  delete (window as any).confettiRunner;
-  delete (window as any).confettiFloor;
-  delete (window as any).confettiRightWall;
+  if (canvas) {
+    canvas.remove();
+    canvas = null;
+  }
+  ctx = null;
 }
 
-function scheduleCleanup(engine: Matter.Engine, bodies: Matter.Body[]) {
-  activeBatches++;
-  setTimeout(() => {
-    Matter.Composite.remove(engine.world, bodies);
-    activeBatches--;
-    if (activeBatches <= 0) {
-      activeBatches = 0;
-      tearDownEngine();
+function startLoop() {
+  if (rafId) return;
+  lastTimestamp = performance.now();
+
+  const tick = (now: number) => {
+    const dt = Math.min((now - lastTimestamp) / 1000, 0.05);
+    lastTimestamp = now;
+
+    if (!ctx || !canvas) {
+      tearDownCanvas();
+      return;
     }
-  }, 10000);
-}
 
-export function popMatterConfetti() {
-  const engine = getOrInitEngine();
-  if (!engine) return;
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    ctx.clearRect(0, 0, width, height);
 
-  const colors = ["#f472b6", "#38bdf8", "#fbbf24", "#a78bfa", "#34d399"];
+    const alive: ConfettiParticle[] = [];
+    const frameScale = dt * 60;
 
-  const bodies = [];
-  for (let i = 0; i < 60; i++) {
-    const x = window.innerWidth / 2 + (Math.random() - 0.5) * 50;
-    const y = window.innerHeight * 0.2 + (Math.random() - 0.5) * 50;
-    const color = colors[Math.floor(Math.random() * colors.length)];
+    for (const p of particles) {
+      p.life += dt;
+      if (p.life >= p.maxLife || p.y - p.size > height + 40) {
+        continue;
+      }
 
-    const size = Math.random() * 8 + 6;
-    const isCircle = Math.random() > 0.5;
+      const dragFactor = Math.pow(p.drag, frameScale);
+      p.vx *= dragFactor;
+      p.vy = p.vy * dragFactor + p.gravity * frameScale;
+      p.tiltPhase += p.tiltSpeed * frameScale;
+      p.rotation += p.rotationSpeed * frameScale;
 
-    let body;
-    if (isCircle) {
-      body = Matter.Bodies.circle(x, y, size, {
-        render: { fillStyle: color },
-        restitution: 0.6,
-        friction: 0.1,
-      });
+      p.x += (p.vx + Math.sin(p.tiltPhase) * p.flutterAmp) * frameScale;
+      p.y += p.vy * frameScale;
+
+      const lifeRatio = p.life / p.maxLife;
+      const alpha = lifeRatio > 0.7 ? Math.max(0, 1 - (lifeRatio - 0.7) / 0.3) : 1;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rotation);
+
+      if (p.shape === "sprite" && p.sprite && p.sprite.complete && p.sprite.naturalWidth > 0) {
+        const half = p.size / 2;
+        ctx.drawImage(p.sprite, -half, -half, p.size, p.size);
+      } else if (p.shape === "circle") {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.shape === "diamond") {
+        ctx.fillStyle = p.color;
+        const s = p.size * 0.55;
+        ctx.beginPath();
+        ctx.moveTo(0, -s);
+        ctx.lineTo(s * 0.7, 0);
+        ctx.lineTo(0, s);
+        ctx.lineTo(-s * 0.7, 0);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // 3D-like fluttering ribbon
+        const tiltScale = Math.cos(p.tiltPhase);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size * 0.55, -p.size * 0.28 * tiltScale, p.size * 1.1, p.size * 0.56);
+      }
+
+      ctx.restore();
+      alive.push(p);
+    }
+
+    particles = alive;
+
+    if (particles.length > 0) {
+      rafId = requestAnimationFrame(tick);
     } else {
-      body = Matter.Bodies.rectangle(x, y, size * 2, size * 1.5, {
-        render: { fillStyle: color },
-        restitution: 0.6,
-        friction: 0.1,
-      });
+      tearDownCanvas();
     }
+  };
 
-    Matter.Body.setVelocity(body, {
-      x: (Math.random() - 0.5) * 30,
-      y: (Math.random() - 0.5) * 10 - 15,
-    });
-
-    Matter.Body.setAngularVelocity(body, (Math.random() - 0.5) * 0.5);
-    bodies.push(body);
-  }
-
-  Matter.Composite.add(engine.world, bodies);
-  scheduleCleanup(engine, bodies);
+  rafId = requestAnimationFrame(tick);
 }
 
-export function popTinoCs() {
-  const engine = getOrInitEngine();
-  if (!engine) return;
+function getTinoSprite(): HTMLImageElement | undefined {
+  if (typeof Image === "undefined") return undefined;
+  if (!cachedTinoSprite) {
+    cachedTinoSprite = new Image();
+    cachedTinoSprite.src = "/website/cupertino_c.png";
+  }
+  return cachedTinoSprite;
+}
 
-  const particleCount = 60;
-  const bodies = [];
+/**
+ * Fires a lightweight Canvas 2D celebratory confetti burst from the upper-center viewport.
+ */
+export function popConfettiBurst() {
+  if (typeof window === "undefined" || prefersReducedMotion()) return;
+  if (!ensureCanvas()) return;
 
-  for (let i = 0; i < particleCount; i++) {
-    const side = Math.random() > 0.5 ? "left" : "right";
-    const startX = side === "left" ? 0 : window.innerWidth;
-    const startY = window.innerHeight;
+  const originX = window.innerWidth * 0.5;
+  const originY = Math.min(window.innerHeight * 0.28, 240);
+  const shapes: ParticleShape[] = ["ribbon", "ribbon", "circle", "diamond"];
 
-    const size = Math.random() * 20 + 25; // 25px to 45px
-
-    const body = Matter.Bodies.rectangle(startX, startY, size, size, {
-      render: {
-        sprite: {
-          texture: "/website/cupertino_c.png",
-          xScale: size / 100, // Assuming natural size of image is ~100px. We scale down.
-          yScale: size / 100,
-        },
-      },
-      restitution: 0.6,
-      friction: 0.1,
+  for (let i = 0; i < 90; i++) {
+    const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.9;
+    const speed = 6 + Math.random() * 14;
+    particles.push({
+      x: originX + (Math.random() - 0.5) * 32,
+      y: originY + (Math.random() - 0.5) * 20,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 2,
+      size: 8 + Math.random() * 7,
+      color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+      rotation: Math.random() * Math.PI * 2,
+      rotationSpeed: (Math.random() - 0.5) * 0.22,
+      tiltPhase: Math.random() * Math.PI * 2,
+      tiltSpeed: 0.08 + Math.random() * 0.12,
+      flutterAmp: 0.4 + Math.random() * 0.9,
+      gravity: 0.32 + Math.random() * 0.14,
+      drag: 0.985,
+      life: 0,
+      maxLife: 2.4 + Math.random() * 1.1,
+      shape: shapes[i % shapes.length],
     });
-
-    Matter.Body.setVelocity(body, {
-      x: (Math.random() * 12 + 8) * (side === "left" ? 1 : -1),
-      y: -(Math.random() * 18 + 15),
-    });
-    Matter.Body.setAngularVelocity(body, (Math.random() - 0.5) * 0.5);
-
-    bodies.push(body);
   }
 
-  Matter.Composite.add(engine.world, bodies);
-  scheduleCleanup(engine, bodies);
+  startLoop();
+}
+
+/**
+ * Launches Cupertino C sprites from both lower corners (used by the "tino" keyboard easter egg).
+ */
+export function popTinoCs() {
+  if (typeof window === "undefined" || prefersReducedMotion()) return;
+  if (!ensureCanvas()) return;
+
+  const sprite = getTinoSprite();
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+
+  for (let i = 0; i < 48; i++) {
+    const fromLeft = i % 2 === 0;
+    const x = fromLeft ? 20 : width - 20;
+    const y = height - 20;
+    const speed = 12 + Math.random() * 11;
+    const spread = (Math.random() - 0.5) * 0.55;
+    const angle = fromLeft ? -Math.PI / 3 + spread : (-Math.PI * 2) / 3 + spread;
+
+    particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      size: 26 + Math.random() * 16,
+      color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+      rotation: Math.random() * Math.PI * 2,
+      rotationSpeed: (Math.random() - 0.5) * 0.18,
+      tiltPhase: Math.random() * Math.PI * 2,
+      tiltSpeed: 0.06,
+      flutterAmp: 0.25,
+      gravity: 0.36,
+      drag: 0.988,
+      life: 0,
+      maxLife: 2.8 + Math.random() * 0.9,
+      shape: sprite ? "sprite" : "circle",
+      sprite,
+    });
+  }
+
+  startLoop();
 }

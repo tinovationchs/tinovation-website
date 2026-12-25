@@ -1,7 +1,56 @@
-<script>
+<script lang="ts">
   import Project from "$lib/components/Project.svelte";
   import info from "$lib/info";
   import showcaseProjects from "$lib/showcase";
+  import type { Project as ProjectType } from "$lib/types";
+
+  type FilterKey = "all" | "recent" | "guide" | "opensource" | "spatial";
+
+  let query = "";
+  let activeFilter: FilterKey = "all";
+
+  const filterOptions: { key: FilterKey; label: string }[] = [
+    { key: "all", label: "All" },
+    { key: "recent", label: "2025" },
+    { key: "guide", label: "With Guide" },
+    { key: "opensource", label: "Open Source" },
+    { key: "spatial", label: "3D & VR" },
+  ];
+
+  function matchesFilter(project: ProjectType, filter: FilterKey): boolean {
+    if (filter === "recent") return project.date.startsWith("2025");
+    if (filter === "guide") return Boolean(project.guide_name);
+    if (filter === "opensource") return Boolean(project.github_link);
+    if (filter === "spatial") {
+      const text = `${project.name} ${project.description}`.toLowerCase();
+      return text.includes("three.js") || text.includes("3d") || text.includes("vr");
+    }
+    return true;
+  }
+
+  function matchesQuery(project: ProjectType, q: string): boolean {
+    const normalized = q.trim().toLowerCase();
+    if (!normalized) return true;
+    const haystack = [project.name, project.description, ...project.authors]
+      .join(" ")
+      .toLowerCase();
+    return haystack.includes(normalized);
+  }
+
+  $: indexedProjects = showcaseProjects.map((projectInfo, index) => ({
+    projectInfo,
+    index,
+  }));
+
+  $: filteredProjects = indexedProjects.filter(
+    ({ projectInfo }) =>
+      matchesFilter(projectInfo, activeFilter) && matchesQuery(projectInfo, query)
+  );
+
+  function resetFilters() {
+    query = "";
+    activeFilter = "all";
+  }
 </script>
 
 <svelte:head>
@@ -42,7 +91,7 @@
 <div class="fixed -z-20 h-full min-h-screen w-full bg-retro-black" />
 
 <div class="mb-8 flex flex-row justify-center">
-  <div>
+  <div class="w-full max-w-[68rem]">
     <h1 class="text-center font-header text-5xl md:text-6xl">Showcase</h1>
 
     <a
@@ -52,11 +101,55 @@
       want to add your project?
     </a>
 
-    <hr class="mx-2 mb-8 rounded-full border-2 border-retro-black" />
-    <div class="grid w-fit grid-cols-1 gap-9 px-4 lg:grid-cols-2">
-      {#each showcaseProjects as projectInfo, index}
-        <Project {index} {projectInfo} numProjects={showcaseProjects.length} />
-      {/each}
+    <hr class="mx-4 mb-6 rounded-full border-2 border-retro-black" />
+
+    <!-- Interactive filter & search controls -->
+    <div
+      class="mx-4 mb-8 flex flex-col gap-3 rounded-xl border-2 border-retro-black bg-retro-white p-4 text-retro-black shadow-[4px_4px_0px_0px_#232222] md:flex-row md:items-center md:justify-between">
+      <div class="flex flex-wrap items-center gap-2">
+        {#each filterOptions as option}
+          <button
+            type="button"
+            on:click={() => (activeFilter = option.key)}
+            class="rounded-lg border-2 border-retro-black px-3 py-1 font-header text-sm transition-all {activeFilter ===
+            option.key
+              ? 'bg-blue-600 text-retro-white shadow-[2px_2px_0px_0px_#232222]'
+              : 'bg-retro-white text-retro-black hover:bg-blue-100'}">
+            {option.label}
+          </button>
+        {/each}
+      </div>
+
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <input
+          type="search"
+          bind:value={query}
+          placeholder="Search projects or authors..."
+          aria-label="Search showcase projects"
+          class="rounded-lg border-2 border-retro-black bg-white px-3 py-1.5 font-sans text-sm text-retro-black placeholder:text-retro-gray focus:outline-none focus:ring-2 focus:ring-blue-500 sm:w-64" />
+        <span class="whitespace-nowrap font-mono text-xs text-retro-gray">
+          {filteredProjects.length}/{showcaseProjects.length} shown
+        </span>
+      </div>
     </div>
+
+    {#if filteredProjects.length > 0}
+      <div class="mx-auto grid w-fit grid-cols-1 gap-9 px-4 lg:grid-cols-2">
+        {#each filteredProjects as { projectInfo, index } (projectInfo.name)}
+          <Project {index} {projectInfo} numProjects={showcaseProjects.length} />
+        {/each}
+      </div>
+    {:else}
+      <div
+        class="mx-4 flex flex-col items-center gap-3 rounded-xl border-2 border-retro-black bg-retro-white p-8 text-center text-retro-black shadow-[4px_4px_0px_0px_#232222]">
+        <p class="font-header text-2xl">No matching projects found</p>
+        <button
+          type="button"
+          on:click={resetFilters}
+          class="rounded-lg border-2 border-retro-black bg-blue-300 px-4 py-1.5 font-header text-base text-retro-black shadow-[2px_2px_0px_0px_#232222] hover:bg-blue-400">
+          Reset filters
+        </button>
+      </div>
+    {/if}
   </div>
 </div>

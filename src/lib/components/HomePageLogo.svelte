@@ -1,8 +1,34 @@
 <script lang="ts">
-  import { popMatterConfetti } from "$lib/confetti";
+  import { popConfettiBurst } from "$lib/confetti";
+
+  let tiltX = 0;
+  let tiltY = 0;
+  let hovering = false;
+
+  function handleMouseMove(event: MouseEvent) {
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+    const target = event.currentTarget as HTMLButtonElement;
+    const rect = target.getBoundingClientRect();
+    const nx = (event.clientX - rect.left) / rect.width - 0.5;
+    const ny = (event.clientY - rect.top) / rect.height - 0.5;
+    tiltY = nx * 24;
+    tiltX = -ny * 24;
+    hovering = true;
+  }
+
+  function handleMouseLeave() {
+    tiltX = 0;
+    tiltY = 0;
+    hovering = false;
+  }
 
   function popConfetti() {
-    popMatterConfetti();
+    popConfettiBurst();
   }
 </script>
 
@@ -11,7 +37,12 @@
 <button
   type="button"
   aria-label="Celebrate with confetti"
-  class="z-20 h-auto w-40 cursor-pointer stroke-retro-white transition-transform duration-200 hover:-rotate-6 hover:scale-110 active:scale-95"
+  style={`transform: perspective(600px) rotateX(${tiltX}deg) rotateY(${tiltY}deg) scale(${
+    hovering ? 1.08 : 1
+  });`}
+  class="z-20 h-auto w-40 cursor-pointer stroke-retro-white transition-transform duration-150 ease-out active:scale-95"
+  on:mousemove={handleMouseMove}
+  on:mouseleave={handleMouseLeave}
   on:click={popConfetti}>
   <svg
     width="100%"
