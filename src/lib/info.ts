@@ -22,7 +22,7 @@ const info = {
   co_presidents: ["Prakruti Sunil", "Bernard Freund"],
   vice_president: "Arnav Gokhale",
   secretary_treasurer: "Connor Wang",
-  officers: ["Amogh Bhatta", "Michael Zhao", "Adarsh Sudheer", "Shreeansh Bharadwaj"],
+  officers: ["Amogh Bhatta", "Michael Zhao", "Adarsh Sudheer"],
   club_advisor: "Ann Shriver",
 
   resource_contribution_link:

@@ -1,5 +1,6 @@
 <script lang="ts">
   import moment from "moment";
+  import { scrambleOnHover } from "$lib/joyco/scramble";
 
   const posts = [
     {
@@ -60,7 +61,7 @@
           href={post.link}
           class="rounded-lg border-2 border-retro-black bg-retro-white p-4 text-retro-black shadow-lg transition ease-in hover:-translate-y-1 hover:shadow-2xl">
           <div class="flex flex-col gap-2 md:flex-row md:items-baseline md:justify-between">
-            <h2 class="font-header text-3xl">{post.title}</h2>
+            <h2 use:scrambleOnHover class="font-header text-3xl">{post.title}</h2>
             <span class="whitespace-nowrap font-header text-lg text-retro-gray">
               {moment(post.date, "YYYY-MM-DD").format("MMM Do, YYYY")}
             </span>

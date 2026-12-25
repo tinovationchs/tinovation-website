@@ -1,4 +1,7 @@
-<script>
+<script lang="ts">
+  import ActionHint from "$lib/components/joyco/ActionHint.svelte";
+  import info from "$lib/info";
+  import { copyWithHint } from "$lib/joyco/clipboard";
 </script>
 
 <svelte:head>
@@ -82,9 +85,17 @@
       Want to join the growing list? <br class="md:hidden" />
       Email us at:
       <a
-        href="mailto:team@tinovation.org"
+        href={`mailto:${info.email}`}
         class="text-blue-300 underline decoration-2 underline-offset-4 transition-colors hover:text-blue-400"
-        >team@tinovation.org</a>
+        >{info.email}</a>
+      <ActionHint let:emit class="ml-2">
+        <button
+          type="button"
+          on:click={() => copyWithHint(info.email, emit)}
+          class="rounded-md border border-blue-300/60 px-2 py-0.5 text-sm text-blue-200 transition-colors hover:border-blue-300 hover:bg-blue-300/15">
+          copy
+        </button>
+      </ActionHint>
     </div>
   </div>
 </div>

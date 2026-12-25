@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { createEventDispatcher } from "svelte";
+  import info from "$lib/info";
   import { activeTheme, allThemes, themesUnlocked, isThemeActiveForDate } from "$lib/theme";
 
   interface TerminalLine {
@@ -7,31 +8,53 @@
     type: "input" | "output" | "error" | "success" | "ascii";
   }
 
+  const dispatch = createEventDispatcher<{ play: "bricks" | "snake" | "invaders" }>();
+
   let inputVal = "";
   let terminalLines: TerminalLine[] = [
-    { text: "Welcome to the Tinovation Terminal v1.1.0", type: "success" },
-    { text: "Type 'help' to see list of available commands.", type: "output" },
+    { text: "Welcome to the Tinovation Terminal v1.2.0", type: "success" },
+    { text: "Type 'help' or click a command chip below. Tab autocompletes.", type: "output" },
   ];
+
+  let commandHistory: string[] = [];
+  let historyIndex = -1;
 
   let scrollContainer: HTMLDivElement;
   let inputEl: HTMLInputElement;
 
+  const quickChips = ["help", "about", "officers", "sprints", "hack", "confetti", "play"];
+
   const commands: Record<string, string | (() => string | TerminalLine[])> = {
-    help: "Available commands:\n  about        - What is Tinovation?\n  officers     - Meet the leadership team\n  sprints      - Learn about our code sprints\n  theme <name> - Change theme (default, halloween, christmas, summer, july4th)\n  hack         - Unlock theme controls\n  clear        - Clear terminal logs\n  confetti     - Celebrate!",
+    help: "Available commands:\n  about        - What is Tinovation?\n  officers     - Meet the leadership team\n  sprints      - Learn about our code sprints\n  play [game]  - Launch arcade ('bricks', 'snake', or 'invaders')\n  theme <name> - Change theme (default, halloween, christmas, summer, july4th)\n  hack         - Unlock theme controls\n  clear        - Clear terminal logs\n  confetti     - Celebrate!",
     about:
       "Tinovation is Cupertino High School's premier programming and software development club! We build projects, host PioneerHacks, and run competitive coding workshops.",
-    officers:
-      "Co-Presidents: Prakruti Sunil, Bernard Freund\nVice President: Arnav Gokhale\nSecretary & Treasurer: Connor Wang\nOfficers: Amogh Bhatta, Michael Zhao, Adarsh Sudheer, Shreeansh Bharadwaj\nClub Advisor: Mr. Ferrante",
+    officers: () =>
+      `Co-Presidents: ${info.co_presidents.join(", ")}\nVice President: ${
+        info.vice_president
+      }\nSecretary & Treasurer: ${info.secretary_treasurer}\nOfficers: ${info.officers.join(
+        ", "
+      )}\nClub Advisor: ${info.club_advisor}`,
     sprints:
       "Code Sprints are 2-week programming cycles. Build custom software, showcase it, earn points, and climb the leaderboard to win cool prizes at the semester's end!",
     confetti: () => {
       import("$lib/confetti").then((mod) => {
-        mod.popMatterConfetti();
+        mod.popConfettiBurst();
       });
       return [{ text: "🎉 BOOM! 🎉", type: "success" }];
     },
+    snake: () => {
+      dispatch("play", "snake");
+      return [{ text: "Launching Snake in Fun & Games arcade...", type: "success" }];
+    },
+    bricks: () => {
+      dispatch("play", "bricks");
+      return [{ text: "Launching Brick Breaker in Fun & Games arcade...", type: "success" }];
+    },
+    invaders: () => {
+      dispatch("play", "invaders");
+      return [{ text: "Launching Space Invaders in Fun & Games arcade...", type: "success" }];
+    },
     hack: () => {
-      // Trigger themes unlock override
       themesUnlocked.set(true);
       if (typeof window !== "undefined") {
         localStorage.setItem("tino-themes-unlocked", "true");
@@ -104,25 +127,41 @@
     },
   };
 
-  function executeCommand() {
-    const rawInput = inputVal.trim();
+  const allCommandNames = [...Object.keys(commands), "play", "theme", "clear"];
+
+  function runCommandText(raw: string) {
+    const rawInput = raw.trim();
     if (!rawInput) return;
 
-    // Split input into command and arguments (handles spaces)
+    commandHistory = [rawInput, ...commandHistory.slice(0, 29)];
+    historyIndex = -1;
+
     const args = rawInput.split(/\s+/);
     const cmd = args[0].toLowerCase();
 
-    // Add input line to history
     terminalLines = [...terminalLines, { text: `tinovation@chs:~$ ${rawInput}`, type: "input" }];
 
     if (cmd === "clear") {
       terminalLines = [];
+    } else if (cmd === "play") {
+      const arg = args[1]?.toLowerCase();
+      const target = arg === "snake" ? "snake" : arg === "invaders" ? "invaders" : "bricks";
+      dispatch("play", target);
+      const label =
+        target === "snake" ? "Snake" : target === "invaders" ? "Space Invaders" : "Brick Breaker";
+      terminalLines = [
+        ...terminalLines,
+        {
+          text: `Launching ${label} in Fun & Games arcade...`,
+          type: "success",
+        },
+      ];
     } else if (cmd === "theme") {
       if (args.length < 2) {
         terminalLines = [
           ...terminalLines,
           { text: `Current theme: ${$activeTheme.name} ${$activeTheme.cursor}`, type: "output" },
-          { text: "Usage: theme [default|halloween|christmas|summer|july4th]", type: "output" },
+          { text: `Usage: theme [${Object.keys(allThemes).join("|")}]`, type: "output" },
         ];
       } else {
         const targetThemeName = args[1].toLowerCase();
@@ -144,7 +183,9 @@
             terminalLines = [
               ...terminalLines,
               {
-                text: `Theme '${targetThemeName}' is currently locked for this season 🔒`,
+                text: allThemes[targetThemeName].terminalOnly
+                  ? `Theme '${targetThemeName}' is locked 🔒`
+                  : `Theme '${targetThemeName}' is currently locked for this season 🔒`,
                 type: "error",
               },
               {
@@ -157,7 +198,9 @@
           terminalLines = [
             ...terminalLines,
             {
-              text: `Theme '${args[1]}' not recognized. Available: default, halloween, christmas, summer, july4th`,
+              text: `Theme '${args[1]}' not recognized. Available: ${Object.keys(allThemes).join(
+                ", "
+              )}`,
               type: "error",
             },
           ];
@@ -170,12 +213,15 @@
         if (Array.isArray(linesToAdd)) {
           terminalLines = [...terminalLines, ...linesToAdd];
         } else {
-          terminalLines = [...terminalLines, { text: linesToAdd, type: "output" }];
+          const formattedLines: TerminalLine[] = linesToAdd
+            .split("\n")
+            .map((t) => ({ text: t, type: "output" }));
+          terminalLines = [...terminalLines, ...formattedLines];
         }
       } else {
-        // Multi-line support
-        const splitText = result.split("\n");
-        const formattedLines: TerminalLine[] = splitText.map((t) => ({ text: t, type: "output" }));
+        const formattedLines: TerminalLine[] = result
+          .split("\n")
+          .map((t) => ({ text: t, type: "output" }));
         terminalLines = [...terminalLines, ...formattedLines];
       }
     } else {
@@ -189,6 +235,38 @@
     autoScroll();
   }
 
+  function executeCommand() {
+    runCommandText(inputVal);
+  }
+
+  function handleInputKeydown(event: KeyboardEvent) {
+    if (event.key === "Enter") {
+      executeCommand();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      if (commandHistory.length === 0) return;
+      historyIndex = Math.min(commandHistory.length - 1, historyIndex + 1);
+      inputVal = commandHistory[historyIndex] ?? "";
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      if (historyIndex <= 0) {
+        historyIndex = -1;
+        inputVal = "";
+      } else {
+        historyIndex -= 1;
+        inputVal = commandHistory[historyIndex] ?? "";
+      }
+    } else if (event.key === "Tab") {
+      event.preventDefault();
+      const trimmed = inputVal.trim().toLowerCase();
+      if (!trimmed) return;
+      const match = allCommandNames.find((name) => name.startsWith(trimmed));
+      if (match) {
+        inputVal = match;
+      }
+    }
+  }
+
   function autoScroll() {
     setTimeout(() => {
       if (scrollContainer) {
@@ -200,10 +278,6 @@
   function focusInput() {
     inputEl?.focus();
   }
-
-  onMount(() => {
-    focusInput();
-  });
 </script>
 
 <div
@@ -214,12 +288,28 @@
   tabindex="0">
   <!-- Window Header Bar (macOS style) -->
   <div
-    class="bg-retro-gray/30 flex select-none items-center gap-2 rounded-t-xl border-b border-retro-black px-4 py-3">
-    <div class="h-3 w-3 rounded-full bg-[#ff5f56]" />
-    <div class="h-3 w-3 rounded-full bg-[#ffbd2e]" />
-    <div class="h-3 w-3 rounded-full bg-[#27c93f]" />
-    <span class="text-retro-white/50 ml-4 font-header text-xs tracking-wider"
-      >tinovation@chs: ~</span>
+    class="bg-retro-gray/30 flex select-none flex-wrap items-center justify-between gap-2 rounded-t-xl border-b border-retro-black px-4 py-3">
+    <div class="flex items-center gap-2">
+      <div class="h-3 w-3 rounded-full bg-[#ff5f56]" />
+      <div class="h-3 w-3 rounded-full bg-[#ffbd2e]" />
+      <div class="h-3 w-3 rounded-full bg-[#27c93f]" />
+      <span class="text-retro-white/50 ml-3 font-header text-xs tracking-wider"
+        >tinovation@chs: ~</span>
+    </div>
+
+    <div class="flex flex-wrap gap-1.5">
+      {#each quickChips as chip}
+        <button
+          type="button"
+          on:click|stopPropagation={() => {
+            runCommandText(chip);
+            focusInput();
+          }}
+          class="border-retro-white/25 bg-retro-black/60 rounded-md border px-2 py-0.5 text-xs text-retro-lightgray transition-colors hover:border-green-400 hover:text-green-300">
+          {chip}
+        </button>
+      {/each}
+    </div>
   </div>
 
   <!-- Terminal Body -->
@@ -247,16 +337,16 @@
       <input
         bind:this={inputEl}
         bind:value={inputVal}
-        on:keydown={(e) => e.key === "Enter" && executeCommand()}
+        on:keydown={handleInputKeydown}
         type="text"
-        class="flex-1 border-none bg-transparent p-0 font-jetbrains text-retro-white caret-green-400 outline-none focus:outline-none focus:ring-0"
+        placeholder="type a command..."
+        class="placeholder:text-retro-lightgray/40 flex-1 border-none bg-transparent p-0 font-jetbrains text-retro-white caret-green-400 outline-none focus:outline-none focus:ring-0"
         aria-label="Terminal Input" />
     </div>
   </div>
 </div>
 
 <style>
-  /* Hide scrollbar for standard look */
   .hide-scrollbar {
     scrollbar-width: none;
   }

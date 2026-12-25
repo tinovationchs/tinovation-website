@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Magnetic from "$lib/components/joyco/Magnetic.svelte";
+  import ScrambleButton from "$lib/components/joyco/ScrambleButton.svelte";
   import info from "$lib/info";
 </script>
 
@@ -64,12 +66,13 @@
 
       <div class="mt-4 flex flex-wrap gap-3">
         {#if info.form_visible}
-          <a
-            href={info.form_link}
-            target="_blank"
-            class="rounded-lg border-2 border-retro-black bg-yellow-300 px-4 py-2 font-header text-lg text-retro-black shadow-[3px_3px_0px_0px_#232222] transition-all hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[4px_4px_0px_0px_#232222]">
-            {info.form_text}
-          </a>
+          <Magnetic strength={0.22}>
+            <ScrambleButton
+              href={info.form_link}
+              target="_blank"
+              text={info.form_text}
+              class="inline-block rounded-lg border-2 border-retro-black bg-yellow-300 px-4 py-2 font-header text-lg text-retro-black shadow-[3px_3px_0px_0px_#232222] transition-all hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[4px_4px_0px_0px_#232222]" />
+          </Magnetic>
         {/if}
       </div>
     </div>

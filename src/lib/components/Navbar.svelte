@@ -1,85 +1,107 @@
-<script>
+<script lang="ts">
   import { page } from "$app/stores";
   import info from "$lib/info";
-  import PhysicsPlayground from "./PhysicsPlayground.svelte";
+  import type { NavItem } from "$lib/types";
+  import MobileMenu from "$lib/components/joyco/MobileMenu.svelte";
+  import { openCommandPalette } from "$lib/joyco/commandPalette";
 
-  let playgroundActive = false;
-  let navContainer;
+  const navItems: NavItem[] = [
+    { href: "/", label: "home", activeClass: "text-amber-700", hoverClass: "hover:text-amber-700" },
+    {
+      href: "/resources",
+      label: "resources",
+      activeClass: "text-pink-700",
+      hoverClass: "hover:text-pink-700",
+      matchPrefix: true,
+    },
+    {
+      href: "/join",
+      label: "join",
+      activeClass: "text-rose-700",
+      hoverClass: "hover:text-rose-700",
+    },
+    {
+      href: "/showcase",
+      label: "showcase",
+      activeClass: "text-blue-700",
+      hoverClass: "hover:text-blue-700",
+    },
+    {
+      href: "/blogs",
+      label: "blogs",
+      activeClass: "text-emerald-700",
+      hoverClass: "hover:text-emerald-700",
+      matchPrefix: true,
+    },
+    {
+      href: "/leaderboard",
+      label: "leaderboard",
+      activeClass: "text-purple-700",
+      hoverClass: "hover:text-purple-700",
+    },
+    {
+      href: "/partners",
+      label: "partners",
+      activeClass: "text-orange-700",
+      hoverClass: "hover:text-orange-700",
+    },
+  ];
 
-  function togglePlayground() {
-    playgroundActive = true;
+  function isActive(item: NavItem, pathname: string): boolean {
+    return item.matchPrefix ? pathname.includes(item.href) : pathname === item.href;
   }
 </script>
 
-<div class="fixed z-30 flex w-full flex-col items-center gap-4 py-4">
-  <div>
-    <nav
-      bind:this={navContainer}
-      class="text-semibold flex max-w-[calc(100vw-1rem)] flex-row flex-wrap justify-center gap-x-4 gap-y-1 rounded-3xl bg-retro-white px-4 py-1 font-header text-base opacity-90 shadow-md shadow-transparent transition ease-in hover:-translate-y-0.5 hover:shadow-retro-white sm:text-lg md:gap-x-8 md:px-10 md:py-1.5 md:text-2xl {playgroundActive
-        ? 'opacity-0'
-        : ''}">
-      {#if $page.url.pathname === "/"}
-        <a href="/" class="text-amber-700 transition ease-in">home</a>
-      {:else}
-        <a href="/" class="transition ease-in hover:text-amber-700">home</a>
-      {/if}
+<div class="fixed z-30 flex w-full flex-col items-center gap-3 px-4 py-4">
+  <!-- Desktop pill navigation -->
+  <nav
+    aria-label="Primary navigation"
+    class="text-semibold hidden max-w-[calc(100vw-2rem)] flex-row items-center justify-center gap-x-8 rounded-3xl bg-retro-white px-10 py-1.5 font-header text-2xl opacity-95 shadow-md shadow-transparent transition ease-in hover:-translate-y-0.5 hover:shadow-retro-white md:flex">
+    {#each navItems as item}
+      {@const active = isActive(item, $page.url.pathname)}
+      <a href={item.href} class="transition ease-in {active ? item.activeClass : item.hoverClass}">
+        {item.label}
+      </a>
+    {/each}
+    <button
+      type="button"
+      on:click={openCommandPalette}
+      aria-label="Open quick command palette"
+      title="Quick search & actions (⌘K)"
+      class="rounded-lg border-2 border-retro-black bg-yellow-200 px-2 py-0.5 font-mono text-xs font-bold text-retro-black transition-transform hover:-translate-y-0.5">
+      ⌘K
+    </button>
+  </nav>
 
-      {#if $page.url.pathname.includes("/resources")}
-        <a href="/resources" class="text-pink-700 transition ease-in">resources</a>
-      {:else}
-        <a href="/resources" class="transition ease-in hover:text-pink-700">resources</a>
-      {/if}
-
-      {#if $page.url.pathname === "/join"}
-        <a href="/join" class="text-rose-700 transition ease-in">join</a>
-      {:else}
-        <a href="/join" class="transition ease-in hover:text-rose-700">join</a>
-      {/if}
-
-      {#if $page.url.pathname === "/showcase"}
-        <a href="/showcase" class="text-blue-700 transition ease-in">showcase</a>
-      {:else}
-        <a href="/showcase" class="transition ease-in hover:text-blue-700">showcase</a>
-      {/if}
-
-      {#if $page.url.pathname.includes("/blogs")}
-        <a href="/blogs" class="text-emerald-700 transition ease-in">blogs</a>
-      {:else}
-        <a href="/blogs" class="transition ease-in hover:text-emerald-700">blogs</a>
-      {/if}
-
-      {#if $page.url.pathname === "/leaderboard"}
-        <a href="/leaderboard" class="text-purple-700 transition ease-in">leaderboard</a>
-      {:else}
-        <a href="/leaderboard" class="transition ease-in hover:text-purple-700">leaderboard</a>
-      {/if}
-
-      {#if $page.url.pathname === "/partners"}
-        <a href="/partners" class="text-orange-700 transition ease-in">partners</a>
-      {:else}
-        <a href="/partners" class="transition ease-in hover:text-orange-700">partners</a>
-      {/if}
-
-      <!-- hidden trigger button -->
+  <!-- Mobile menu trigger + compact meeting pill -->
+  <div class="flex w-full items-center justify-between gap-2 md:hidden">
+    <div class="flex items-center gap-2">
+      <MobileMenu items={navItems}>
+        <div slot="footer">
+          {info.school_year} meetings:
+          <span class="text-sky-400">{info.meeting_day}</span>
+          @ {info.meeting_time}, {info.meeting_room}
+        </div>
+      </MobileMenu>
       <button
-        on:click={togglePlayground}
-        class="pointer-events-auto ml-2 opacity-10 transition-opacity hover:opacity-100">
-        🍎
+        type="button"
+        on:click={openCommandPalette}
+        aria-label="Open quick command palette"
+        class="rounded-full border-2 border-retro-black bg-yellow-200 px-2.5 py-1.5 font-mono text-xs font-bold text-retro-black shadow-[2px_2px_0px_0px_#232222]">
+        ⌘K
       </button>
-    </nav>
+    </div>
+
+    <div
+      class="rounded-full border-2 border-retro-black bg-retro-white px-3 py-1 font-header text-sm text-retro-black shadow-[2px_2px_0px_0px_#232222] sm:text-base">
+      <span class="text-sky-600">{info.meeting_day}</span> @ {info.meeting_time}, {info.meeting_room}
+    </div>
   </div>
-  <div
-    class="rounded-3xl bg-retro-white px-4 py-1 font-header text-2xl {playgroundActive
-      ? 'opacity-0'
-      : ''}">
+
+  <!-- Desktop meeting pill -->
+  <div class="hidden rounded-3xl bg-retro-white px-4 py-1 font-header text-2xl md:block">
     {info.school_year} meetings:
     <span class="text-sky-600">{info.meeting_day}</span>
     @ {info.meeting_time}, {info.meeting_room}
   </div>
 </div>
-
-{#if playgroundActive}
-  <PhysicsPlayground
-    navLinks={Array.from(navContainer.querySelectorAll("a"))}
-    close={() => (playgroundActive = false)} />
-{/if}

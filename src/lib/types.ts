@@ -38,3 +38,11 @@ export interface Project {
   github_link?: string;
   other_links?: string[];
 }
+
+export interface NavItem {
+  href: string;
+  label: string;
+  activeClass: string;
+  hoverClass: string;
+  matchPrefix?: boolean;
+}
